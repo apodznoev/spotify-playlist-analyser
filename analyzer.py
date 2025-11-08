@@ -327,8 +327,90 @@ class SpotifyAnalyzer:
         print(f"Check the 'output/' directory for results.")
         print("=" * 80)
 
+    def run_analysis_pre_2020(self):
+        """Run analysis specifically for pre-2020 era."""
+        print("Starting Spotify Liked Songs Analysis - PRE-2020 ERA!")
+        print("=" * 80)
+
+        # Fetch data
+        liked_songs = self.fetch_liked_songs()
+        df = self.extract_track_info(liked_songs)
+        df = self.fetch_genres_for_artists(df)
+
+        # Filter for PRE-2020
+        print("\nFiltering for songs added before 2020...")
+        pre_2020_df = df[df["year_added"] < 2020].copy()
+        
+        print(f"Total songs in pre-2020 era: {len(pre_2020_df)}")
+        print(f"Date range: {pre_2020_df['added_at'].min().date()} to {pre_2020_df['added_at'].max().date()}")
+
+        if len(pre_2020_df) == 0:
+            print("No songs found before 2020!")
+            return
+
+        # Analyze all genres
+        all_genres = []
+        for genres_list in pre_2020_df["genres"]:
+            all_genres.extend(genres_list)
+
+        genre_counts = Counter(all_genres)
+
+        # Analyze all artists
+        all_artists = []
+        for artists_list in pre_2020_df["artist_names"]:
+            all_artists.extend(artists_list)
+
+        artist_counts = Counter(all_artists)
+
+        # Year-by-year breakdown
+        yearly_data = defaultdict(lambda: {"genres": Counter(), "artists": Counter(), "count": 0})
+
+        for _, row in pre_2020_df.iterrows():
+            year = row["year_added"]
+            yearly_data[year]["count"] += 1
+
+            for genre in row["genres"]:
+                yearly_data[year]["genres"][genre] += 1
+
+            for artist in row["artist_names"]:
+                yearly_data[year]["artists"][artist] += 1
+
+        analysis = {
+            "recent_df": pre_2020_df,
+            "genre_counts": genre_counts,
+            "artist_counts": artist_counts,
+            "yearly_data": dict(yearly_data),
+            "total_songs": len(pre_2020_df),
+        }
+
+        # Generate outputs with "pre_2020" prefix
+        output_dir = "output/pre_2020"
+        os.makedirs(output_dir, exist_ok=True)
+        
+        self.create_visualizations(pre_2020_df, analysis, output_dir=output_dir)
+        self.generate_report(pre_2020_df, analysis, output_dir=output_dir)
+        
+        # Save pre-2020 specific CSV
+        df_export = pre_2020_df.copy()
+        df_export["artist_names"] = df_export["artist_names"].apply(lambda x: "; ".join(x))
+        df_export["genres"] = df_export["genres"].apply(lambda x: "; ".join(x))
+        df_export = df_export.drop("artist_ids", axis=1)
+        csv_path = f"{output_dir}/liked_songs_data_pre_2020.csv"
+        df_export.to_csv(csv_path, index=False, encoding="utf-8")
+        print(f"Raw data saved to {csv_path}")
+
+        print("\n" + "=" * 80)
+        print("Pre-2020 Analysis complete!")
+        print(f"Check the 'output/pre_2020/' directory for results.")
+        print("=" * 80)
+
 
 if __name__ == "__main__":
     analyzer = SpotifyAnalyzer()
-    analyzer.run_analysis(recent_years=5)
+    # Change this to analyze different time periods:
+    # analyzer.run_analysis(recent_years=5)  # Last 5 years
+    # analyzer.run_analysis(recent_years=100)  # All time
+    
+    # Let's analyze PRE-2020 specifically!
+    analyzer.run_analysis_pre_2020()
 
